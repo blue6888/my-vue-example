@@ -7,18 +7,6 @@ const router = createRouter({
     {
       path: '/',
       component: HomeView,
-      children: [
-        {
-          path: 'pop',
-          components: {
-            popup: () => import('../views/PopCom.vue'),
-          },
-        },
-        {
-          path: 'third',
-          components: { popup: () => import('../views/Third.vue') },
-        },
-      ],
     },
     {
       path: '/about',
