@@ -17,7 +17,7 @@ onMounted(async () => {
 })
 
 function start() {
-  plinko.value.restart()
+  plinko.value.createBall(['L', 'R', 'L', 'L', 'R', 'R', 'L', 'R'])
 }
 </script>
 

@@ -1,8 +1,6 @@
 import { Application, Graphics, type TickerCallback } from 'pixi.js'
 import * as Matter from 'matter-js'
 
-const path = ['R', 'L', 'R', 'R', 'L', 'R', 'L', 'R']
-
 export class Plinko {
   canvas: HTMLCanvasElement
   app: Application
@@ -11,9 +9,13 @@ export class Plinko {
   runner: Matter.Runner
   width!: number
   height!: number
+  tickerFn!: TickerCallback<unknown>
+  path!: string[]
+  fir!: string
+  start!: number
+
   ballBody!: Matter.Body | null
   ballGfx!: Graphics | null
-  tickerFn!: TickerCallback<unknown>
 
   constructor(container: HTMLDivElement) {
     this.canvas = document.createElement('canvas')
@@ -25,7 +27,7 @@ export class Plinko {
     this.runner = Matter.Runner.create()
     this.engine.positionIterations = 10
     this.engine.velocityIterations = 10
-    this.engine.timing.timeScale = 0.5
+    this.engine.timing.timeScale = 1.5
   }
 
   async init(w: number, h: number, bg: string) {
@@ -42,24 +44,37 @@ export class Plinko {
     })
     Matter.Runner.run(this.runner, this.engine)
 
-    this.createBall()
-    this.createPyramidPins({ rows: path.length + 2, startY: 100, gapX: 20, gapY: 20, pinRadius: 4 })
+    this.createPyramidPins({
+      rows: 10,
+      startY: 100,
+      gapX: 20,
+      gapY: 20,
+      pinRadius: 4,
+    })
     this.createGround()
     this.setupTicker()
     this.listenCollisions()
   }
 
-  private createBall() {
-    this.ballBody = Matter.Bodies.circle(400, 0, 4, {
+  private createBall(route: string[]) {
+    this.path = route
+    const arrR = [400, 400 + 20]
+    const arrL = [400, 400 - 20]
+    this.fir = this.path[0]
+    this.start = Math.floor(Math.random() * arrR.length)
+    const positionX = this.fir === 'R' ? arrR[this.start] : arrL[this.start]
+
+    this.ballBody = Matter.Bodies.circle(positionX, 0, 4, {
       label: 'ball',
-      restitution: 0.2,
+      restitution: 0.05,
       friction: 0,
-      frictionAir: 0,
+      frictionAir: 0.1,
     })
     Matter.Composite.add(this.world, this.ballBody)
     this.ballGfx = new Graphics().circle(0, 0, 4).stroke({ color: '#fff', width: 2 }).fill(0xff5555)
     this.ballGfx.position.set(this.ballBody.position.x, this.ballBody.position.y)
     this.app.stage.addChild(this.ballGfx)
+    this.setupTicker()
   }
 
   private createGround() {
@@ -94,10 +109,8 @@ export class Plinko {
       }
     }
   }
-  restart() {
-    if (this.ballGfx) return
-    this.createBall()
-    this.setupTicker()
+  setPath(path: string[]) {
+    this.path = path
   }
 
   private setupTicker() {
@@ -117,23 +130,52 @@ export class Plinko {
     }
     this.app.ticker.add(this.tickerFn)
   }
+  dealCollisions(target: Matter.Pair) {
+    const { bodyA, bodyB } = target
+    if (!this.ballBody) return
+    const ball = bodyA.label === 'ball' ? bodyA : bodyB.label === 'ball' ? bodyB : null
+    const row = bodyA.label.startsWith('row-')
+      ? bodyA
+      : bodyB.label.startsWith('row-')
+        ? bodyB
+        : null
+    const curRow = row ? parseInt(row.label.split('-')[1], 10) : null
+    if (!curRow) return
+    if (!ball) return
+    const nextDirection = this.path[curRow - 1] || null
+    if (this.fir === 'R') {
+      if (this.start === 0 && row && row.label === 'row-1') {
+        this.addXPower(ball, 1)
+      }
+      if (this.start === 1 && row && row.label === 'row-1') {
+        this.addXPower(ball, -1)
+      }
+    }
+    if (this.fir === 'L') {
+      if (this.start === 0 && row && row.label === 'row-1') {
+        this.addXPower(ball, -1)
+      }
+      if (this.start === 1 && row && row.label === 'row-1') {
+        this.addXPower(ball, 1)
+      }
+    }
+    if (curRow !== 1 && nextDirection === 'L') {
+      this.addXPower(ball, -1)
+    }
+    if (curRow !== 1 && nextDirection === 'R') {
+      this.addXPower(ball, 1)
+    }
+  }
+  addXPower(target: Matter.Body, x: number) {
+    Matter.Body.setVelocity(target, {
+      x: x,
+      y: 0, // 向上弹起
+    })
+  }
   listenCollisions() {
     Matter.Events.on(this.engine, 'collisionStart', (event) => {
       for (const pair of event.pairs) {
-        const { bodyA, bodyB } = pair
-        const bodies = [bodyA, bodyB]
-
-        if (!this.ballBody) return
-
-        // 如果本次碰撞涉及到小球
-        const isBall = bodies.includes(this.ballBody)
-
-        if (isBall) {
-          // ✅ 小球变色（视觉反馈）
-          if (this.ballGfx) {
-            this.ballGfx.tint = 0x00ffff
-          }
-        }
+        this.dealCollisions(pair)
       }
     })
   }
