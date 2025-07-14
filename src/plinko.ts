@@ -25,7 +25,7 @@ export class Plinko {
     this.runner = Matter.Runner.create()
     this.engine.positionIterations = 10
     this.engine.velocityIterations = 10
-    this.engine.timing.timeScale = 1
+    this.engine.timing.timeScale = 0.5
   }
 
   async init(w: number, h: number, bg: string) {
@@ -43,7 +43,7 @@ export class Plinko {
     Matter.Runner.run(this.runner, this.engine)
 
     this.createBall()
-    this.createPyramidPins({ rows: path.length + 2, startY: 100, gapX: 25, gapY: 25, pinRadius: 4 })
+    this.createPyramidPins({ rows: path.length + 2, startY: 100, gapX: 20, gapY: 20, pinRadius: 4 })
     this.createGround()
     this.setupTicker()
     this.listenCollisions()
@@ -52,7 +52,7 @@ export class Plinko {
   private createBall() {
     this.ballBody = Matter.Bodies.circle(400, 0, 4, {
       label: 'ball',
-      restitution: 0,
+      restitution: 0.2,
       friction: 0,
       frictionAir: 0,
     })
@@ -125,21 +125,14 @@ export class Plinko {
 
         if (!this.ballBody) return
 
-        // 检查是否是小球和地面碰撞
+        // 如果本次碰撞涉及到小球
         const isBall = bodies.includes(this.ballBody)
 
         if (isBall) {
-          const dire = path[bodyB.label] == 'R' ? 1 : -0.1
-          Matter.Body.setVelocity(bodyA, {
-            x: dire,
-            y: bodyA.velocity.y,
-          })
-          // 示例：让小球变色
+          // ✅ 小球变色（视觉反馈）
           if (this.ballGfx) {
             this.ballGfx.tint = 0x00ffff
           }
-
-          // 你可以添加其他逻辑，比如销毁、弹窗、分数等等
         }
       }
     })
