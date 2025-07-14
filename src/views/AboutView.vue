@@ -12,12 +12,19 @@ const plinko = ref()
 onMounted(async () => {
   if (container.value) {
     plinko.value = new Plinko(container.value)
-    await plinko.value.init(800, 600, '#1e1e1e')
+    await plinko.value.init(400, 310, '#1e1e1e')
+    await plinko.value.createPyramidPins({
+      rows: 10,
+      startY: -30,
+      gapX: 30,
+      gapY: 30,
+      pinRadius: 4,
+    })
   }
 })
 
 function start() {
-  plinko.value.createBall(['L', 'R', 'L', 'L', 'R', 'R', 'L', 'R'])
+  plinko.value.createBall(['L', 'L', 'R', 'L', 'L', 'L', 'R', 'R'])
 }
 </script>
 
