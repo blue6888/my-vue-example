@@ -106,7 +106,8 @@ export class Plinko {
     const tickerFn = () => {
       ballGfx.position.set(ballBody.position.x, ballBody.position.y)
       ballGfx.rotation = ballBody.angle
-      if (ballBody.position.y > 250) {
+      const realHeight = (this.pinParams.rows - 2) * this.pinParams.gap + this.pinParams.gap / 2
+      if (ballBody.position.y > realHeight) {
         this.findResultArea(ballBody.position.x)
         Matter.Composite.remove(this.world, ballBody)
         ballGfx.destroy()
@@ -180,7 +181,7 @@ export class Plinko {
     if (!path || !fir || isNaN(curRow)) return
 
     if (curRow === 1) {
-      const direction = fir === 'R' ? (start === 0 ? 1 : -1) : start === 0 ? -1 : 1
+      const direction = fir === 'R' ? (start === 0 ? 1 : -1) : start === 0 ? -1.2 : 1.2
       this.addXPower(ball, direction)
       return
     }

@@ -1,7 +1,14 @@
 <template>
   <div ref="container" class="container"></div>
   <button @click="start" class="cursor-pointer text-center w-full mt-20">开始游戏</button>
-  <button @click="changeRows(16)" class="cursor-pointer text-center w-full mt-20">改变行数</button>
+  <select
+    @change="changeRows(Number($event.target.value))"
+    class="cursor-pointer text-center w-full mt-20"
+  >
+    <option v-for="n in 9" :key="n" :value="n + 7">
+      {{ n + 7 }}
+    </option>
+  </select>
   <button @click="changeLevel" class="cursor-pointer text-center w-full mt-20">改变难度</button>
 </template>
 
@@ -32,20 +39,51 @@ const rowMap = new Map<number, RowConfig>([
   [
     10,
     {
-      pins: { rows: 12, startY: 24, gap: 24, pinRadius: 3 },
-      ballConfig: { radius: 5, air: 0.11 },
+      pins: { rows: 12, startY: 24, gap: 24, pinRadius: 4 },
+      ballConfig: { radius: 6, air: 0.125 },
     },
   ],
   [
     11,
     {
-      pins: { rows: 13, startY: 21, gap: 21, pinRadius: 3 },
+      pins: { rows: 13, startY: 22, gap: 22, pinRadius: 3 },
       ballConfig: { radius: 5, air: 0.12 },
     },
   ],
   [
+    12,
+    {
+      pins: { rows: 14, startY: 20, gap: 20, pinRadius: 3 },
+      ballConfig: { radius: 5, air: 0.12 },
+    },
+  ],
+  [
+    13,
+    {
+      pins: { rows: 15, startY: 19, gap: 19, pinRadius: 3 },
+      ballConfig: { radius: 5, air: 0.12 },
+    },
+  ],
+  [
+    14,
+    {
+      pins: { rows: 16, startY: 17.8, gap: 17.8, pinRadius: 3 },
+      ballConfig: { radius: 5, air: 0.125 },
+    },
+  ],
+  [
+    15,
+    {
+      pins: { rows: 17, startY: 16.6, gap: 16.6, pinRadius: 2 },
+      ballConfig: { radius: 4, air: 0.18 },
+    },
+  ],
+  [
     16,
-    { pins: { rows: 18, startY: 15, gap: 15, pinRadius: 2 }, ballConfig: { radius: 4, air: 0.2 } },
+    {
+      pins: { rows: 18, startY: 15.6, gap: 15.6, pinRadius: 2 },
+      ballConfig: { radius: 4, air: 0.186 },
+    },
   ],
 ])
 onMounted(async () => {
@@ -60,21 +98,21 @@ onMounted(async () => {
 
 function start() {
   plinko.value.createBall([
+    'R',
     'L',
     'L',
     'R',
     'R',
-    'R',
-    'L',
-    'R',
-    'L',
     'L',
     'L',
     'R',
-    'L',
     'R',
     'L',
+    'L',
     'R',
+    'R',
+    'L',
+    'L',
     'L',
   ])
 }
