@@ -99,21 +99,21 @@ onMounted(async () => {
 function start() {
   plinko.value.createBall([
     'R',
-    'L',
-    'L',
     'R',
     'R',
     'L',
-    'L',
-    'R',
     'R',
     'L',
     'L',
     'R',
     'R',
+    'R',
     'L',
-    'L',
-    'L',
+    'R',
+    'R',
+    'R',
+    'R',
+    'R',
   ])
 }
 function changeLevel() {
