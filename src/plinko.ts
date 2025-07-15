@@ -268,6 +268,7 @@ export class Plinko {
     })
   }
   setLevel(level: 'low' | 'middle' | 'high') {
+    this.level = level
     const textArr = resText[level]
     if (!textArr) return
 
