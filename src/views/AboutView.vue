@@ -75,14 +75,14 @@ const rowMap = new Map<number, RowConfig>([
     15,
     {
       pins: { rows: 17, startY: 16.6, gap: 16.6, pinRadius: 2 },
-      ballConfig: { radius: 4, air: 0.18 },
+      ballConfig: { radius: 4, air: 0.13 },
     },
   ],
   [
     16,
     {
       pins: { rows: 18, startY: 15.6, gap: 15.6, pinRadius: 2 },
-      ballConfig: { radius: 4, air: 0.186 },
+      ballConfig: { radius: 4, air: 0.145 },
     },
   ],
 ])
