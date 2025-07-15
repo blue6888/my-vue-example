@@ -107,7 +107,7 @@ export class Plinko {
       ballGfx.position.set(ballBody.position.x, ballBody.position.y)
       ballGfx.rotation = ballBody.angle
       if (ballBody.position.y > 250) {
-        this.detectResultArea(ballBody.position.x)
+        this.findResultArea(ballBody.position.x)
         Matter.Composite.remove(this.world, ballBody)
         ballGfx.destroy()
         this.app.ticker.remove(tickerFn)
@@ -136,7 +136,7 @@ export class Plinko {
 
       for (let i = 0; i < count; i++) {
         const x = startX + i * gap
-        const y = startY + row * gap
+        const y = startY + (row - 2) * gap
 
         const body = Matter.Bodies.circle(x, y, pinRadius, {
           isStatic: true,
@@ -199,7 +199,9 @@ export class Plinko {
     const gap = this.pinParams.gap
     const resWidth = gap - 2
     const count = this.pinParams.rows - 1
-    const startY = this.pinParams.startY + count * gap + gap / 2
+    // 这个是实际渲染的行数
+    const realRow = count - 2
+    const startY = this.pinParams.startY + realRow * gap + gap / 2
     const startX = this.width / 2 - (count * gap) / 2
     const rows = this.pinParams.rows - 2
 
@@ -256,6 +258,7 @@ export class Plinko {
       box.destroy()
     })
     this.resBoxMap.clear()
+    this.firstY = 0
   }
   private addXPower(target: Matter.Body, x: number) {
     Matter.Body.setVelocity(target, {
@@ -273,7 +276,7 @@ export class Plinko {
       text.text = `${value}\nx`
     }
   }
-  private detectResultArea(ballX: number) {
+  private findResultArea(ballX: number) {
     for (const [index, box] of this.resBoxMap.entries()) {
       const left = box.x
       const right = box.x + box.width
@@ -322,8 +325,10 @@ export class Plinko {
 
     requestAnimationFrame(animate)
   }
+  firstY = 0
   private resBoxAnimal(target: Container<ContainerChild>) {
     const oriY = target.position.y
+    if (!this.firstY) this.firstY = oriY
     const offset = 4
     const duration = 150
     const startTime = performance.now()
@@ -336,7 +341,7 @@ export class Plinko {
       if (progress < 1) {
         requestAnimationFrame(animate)
       } else {
-        target.position.y = oriY
+        target.position.y = this.firstY
       }
     }
 

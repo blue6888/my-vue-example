@@ -18,27 +18,49 @@ const rowMap = new Map<number, RowConfig>([
   [
     8,
     {
-      pins: { rows: 10, startY: -30, gap: 30, pinRadius: 4 },
-      ballConfig: { radius: 6, air: 0.05 },
+      pins: { rows: 10, startY: 30, gap: 30, pinRadius: 4 },
+      ballConfig: { radius: 8, air: 0.1 },
+    },
+  ],
+  [
+    9,
+    {
+      pins: { rows: 11, startY: 27, gap: 27, pinRadius: 4 },
+      ballConfig: { radius: 6, air: 0.1 },
+    },
+  ],
+  [
+    10,
+    {
+      pins: { rows: 12, startY: 24, gap: 24, pinRadius: 3 },
+      ballConfig: { radius: 5, air: 0.11 },
+    },
+  ],
+  [
+    11,
+    {
+      pins: { rows: 13, startY: 21, gap: 21, pinRadius: 3 },
+      ballConfig: { radius: 5, air: 0.12 },
     },
   ],
   [
     16,
-    { pins: { rows: 18, startY: -24, gap: 16, pinRadius: 2 }, ballConfig: { radius: 4, air: 0.2 } },
+    { pins: { rows: 18, startY: 15, gap: 15, pinRadius: 2 }, ballConfig: { radius: 4, air: 0.2 } },
   ],
 ])
 onMounted(async () => {
+  const curRow = rowMap.get(8)
   if (container.value) {
     plinko.value = new Plinko(container.value)
     await plinko.value.init(360, 276, '#1e1e1e')
-    await plinko.value.createPinsAndResultBoxes(rowMap.get(8)?.pins)
-    plinko.value.setBallConfig(rowMap.get(8)?.ballConfig.radius, rowMap.get(8)?.ballConfig.air)
+    await plinko.value.createPinsAndResultBoxes(curRow?.pins)
+    plinko.value.setBallConfig(curRow?.ballConfig.radius, curRow?.ballConfig.air)
   }
 })
 
 function start() {
   plinko.value.createBall([
-    'R',
+    'L',
     'L',
     'R',
     'R',
@@ -46,7 +68,7 @@ function start() {
     'L',
     'R',
     'L',
-    'R',
+    'L',
     'L',
     'R',
     'L',
