@@ -1,128 +1,101 @@
-<template>
-  <div class="container">
-    <!-- 小球 -->
-    <div ref="ball" class="ball"></div>
+<script setup lang="ts">
+import { Tween, Group } from '@tweenjs/tween.js'
+import { Application, BitmapText, Container, Graphics, Ticker } from 'pixi.js'
+import { onMounted, ref } from 'vue'
 
-    <!-- 点阵 -->
-    <div v-for="(row, rowIndex) in dots" :key="rowIndex">
-      <div
-        v-for="(dot, dotIndex) in row"
-        :key="dotIndex"
-        class="dot"
-        :style="{ left: `${dot.x}px`, top: `${dot.y}px` }"
-      />
-    </div>
-  </div>
-</template>
+const container = ref<HTMLElement>()
+const app: Application = new Application()
+const tweenGroup = new Group()
 
-<script setup>
-import { ref, onMounted } from 'vue'
-import gsap from 'gsap'
+// 记录 box 数组
+const recordArr: Container[] = []
+const maxCount = 4
+const boxWidth = 30
+const boxHeight = 30
+let id = 1
 
-// === 配置 ===
-const spacing = 50
-const rowSpacing = 60
-const centerX = 300
-const startY = 80
-const totalRows = 8
-const path = ['R', 'L', 'R', 'R', 'L', 'R', 'L', 'R']
+// 固定区域（容器）
+const stackBox = new Container()
+stackBox.position.set(340, 160)
+app.stage.addChild(stackBox)
 
-const dots = ref([])
+function addRect() {
+  const bg = id == 1 ? '#fac100' : 0xfaa00c
+  const newBox = new Container()
+  newBox.position.set(0, -boxHeight) // 初始位置在上方
+  const rect = new Graphics()
+    .roundRect(0, 0, boxWidth, boxHeight, 0)
+    .fill(bg)
+    .stroke({ width: 1, color: 'black' })
+  const text = new BitmapText({
+    text: id,
+    style: {
+      fontSize: 12,
+      fill: 0xffffff,
+    },
+    anchor: 0.5,
+  })
+  text.position.x = 15
+  text.position.y = 15
 
-function generateDots() {
-  const result = []
-  for (let row = 0; row < totalRows; row++) {
-    const count = row + 1
-    const offsetX = centerX - ((count - 1) * spacing) / 2
-    const y = startY + row * rowSpacing
+  newBox.addChild(rect)
+  newBox.addChild(text)
+  id++
+  // 添加新 box 到 container 顶部
+  stackBox.addChild(newBox)
+  recordArr.unshift(newBox)
 
-    const rowDots = []
-    for (let i = 0; i < count; i++) {
-      rowDots.push({ x: offsetX + i * spacing, y })
-    }
-    result.push(rowDots)
-  }
-  dots.value = result
-}
+  // ✅ 新 box 入场动画（从上滑入）
+  new Tween(newBox.position, tweenGroup).to({ y: 0 }, 200).start()
 
-const ball = ref()
-
-onMounted(() => {
-  generateDots()
-
-  const tl = gsap.timeline()
-  let currentRow = 0
-  let currentCol = 0
-  const startDot = dots.value[0][0]
-
-  // 小球初始位置（顶点）
-  tl.set(ball.value, {
-    x: startDot.x,
-    y: startDot.y - 40,
+  recordArr.forEach((b, index) => {
+    const targetY = index * boxHeight
+    new Tween(b.position, tweenGroup).to({ y: targetY }, 200).start()
   })
 
-  const baseDuration = 0.4
-
-  for (let i = 0; i < path.length; i++) {
-    const direction = path[i]
-    currentRow += 1
-    if (direction === 'R') currentCol += 1
-
-    const nextDot = dots.value[currentRow]?.[currentCol]
-    const prevDot = dots.value[currentRow - 1]?.[direction === 'R' ? currentCol - 1 : currentCol]
-
-    if (!nextDot || !prevDot) break
-
-    // 水平偏移（模拟斜向运动）
-    const dx = nextDot.x - prevDot.x
-    const dy = nextDot.y - prevDot.y
-
-    // 模拟自由落体 + 弹性（轻微回弹）
-    tl.to(ball.value, {
-      x: `+=${dx}`,
-      y: `+=${dy}`,
-      duration: baseDuration + i * 0.05,
-      ease: 'power2.in', // 模拟加速下落
-    })
-
-    tl.to(ball.value, {
-      y: `-=${10}`, // 弹起一点点
-      duration: 0.01,
-      ease: 'power2.out',
-    })
-
-    tl.to(ball.value, {
-      y: `+=${10}`, // 再回落
-      duration: 0.01,
-      ease: 'bounce.out',
-    })
+  if (recordArr.length > maxCount) {
+    const removed = recordArr.pop()
+    new Tween(removed!.position, tweenGroup)
+      .to({ alpha: 0 }, 150)
+      .onComplete(() => {
+        app.ticker.remove(moveTween)
+        stackBox.removeChild(removed!)
+        removed?.destroy()
+      })
+      .start()
   }
+  const moveTween = (ticker: Ticker) => {
+    tweenGroup.update(ticker.lastTime)
+  }
+  app.ticker.add(moveTween)
+}
+onMounted(() => {
+  if (!container.value) return
+
+  const canvas = document.createElement('canvas')
+  globalThis.__PIXI_APP__ = app
+  canvas.style.width = '400px'
+  canvas.style.height = '400px'
+
+  app.init({
+    canvas: canvas,
+    width: 400,
+    height: 400,
+    backgroundColor: '#000',
+    resolution: window.devicePixelRatio,
+  })
+
+  container.value.appendChild(canvas as HTMLCanvasElement)
 })
 </script>
-
+<template>
+  <div ref="container" class="container"></div>
+  <button @click="addRect">添加盒子</button>
+</template>
 <style scoped>
 .container {
-  position: relative;
-  width: 600px;
-  height: 600px;
-  background: #f0f0f0;
-  border: 1px solid #ccc;
-}
-
-.dot {
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  background-color: #333;
-  border-radius: 50%;
-}
-
-.ball {
-  position: absolute;
-  width: 20px;
-  height: 20px;
-  background-color: crimson;
-  border-radius: 50%;
-  z-index: 10;
+  width: 400px;
+  height: 400px;
+  border: 1px solid black;
 }
 </style>
