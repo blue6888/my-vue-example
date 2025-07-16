@@ -19,14 +19,34 @@ const stackBox = new Container()
 stackBox.position.set(340, 160)
 app.stage.addChild(stackBox)
 
-function addRect() {
+function createRoundedRect(index: number): Graphics {
   const bg = id == 1 ? '#fac100' : 0xfaa00c
+
+  const corners = [
+    { x: 0, y: boxHeight, radius: 0 },
+    { x: boxWidth, y: boxHeight, radius: 0 },
+    { x: boxWidth, y: 0, radius: 0 },
+    { x: 0, y: 0, radius: 0 },
+  ]
+
+  if (index === 0) {
+    corners[2].radius = 4
+    corners[3].radius = 4
+  } else if (index === maxCount - 1) {
+    corners[0].radius = 4
+    corners[1].radius = 4
+  }
+
+  return new Graphics({ label: String(id) })
+    .roundShape(corners, 10)
+    .fill({ color: bg })
+    .stroke({ width: 1, color: 0x000000 })
+}
+
+function addRect() {
   const newBox = new Container()
   newBox.position.set(0, -boxHeight) // 初始位置在上方
-  const rect = new Graphics()
-    .roundRect(0, 0, boxWidth, boxHeight, 0)
-    .fill(bg)
-    .stroke({ width: 1, color: 'black' })
+  const rect = createRoundedRect(id - 1)
   const text = new BitmapText({
     text: id,
     style: {
@@ -45,11 +65,13 @@ function addRect() {
   stackBox.addChild(newBox)
   recordArr.unshift(newBox)
 
-  // ✅ 新 box 入场动画（从上滑入）
-  new Tween(newBox.position, tweenGroup).to({ y: 0 }, 200).start()
-
   recordArr.forEach((b, index) => {
     const targetY = index * boxHeight
+    const curContainer = recordArr[index]
+    const removed = curContainer.removeChild(curContainer.children[0])
+    removed.destroy()
+    recordArr[index].addChild(createRoundedRect(index))
+    recordArr[index].children.reverse()
     new Tween(b.position, tweenGroup).to({ y: targetY }, 200).start()
   })
 

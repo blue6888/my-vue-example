@@ -5,9 +5,12 @@ import {
   BitmapText,
   type TickerCallback,
   type ContainerChild,
+  Ticker,
 } from 'pixi.js'
 import * as Matter from 'matter-js'
 import { usePlinkoFunc } from './plinkoFun'
+import { Tween, Group } from '@tweenjs/tween.js'
+
 const { colors, shadows, resText } = usePlinkoFunc()
 type BallParams = {
   path: string[]
@@ -37,6 +40,7 @@ export class Plinko {
     ballRadius: 4,
     frictionAir: 0.05,
   }
+
   constructor(container: HTMLDivElement) {
     this.canvas = document.createElement('canvas')
     container.appendChild(this.canvas)
@@ -58,6 +62,8 @@ export class Plinko {
     this.height = h
     this.canvas.style.width = `${w}px`
     this.canvas.style.height = `${h}px`
+    this.stackBox.position.set(this.width - 30, this.height / 2)
+    this.app.stage.addChild(this.stackBox)
     await this.app.init({
       canvas: this.canvas,
       width: w,
@@ -283,11 +289,24 @@ export class Plinko {
       const left = box.x
       const right = box.x + box.width
       if (ballX >= left && ballX <= right) {
-        // this.animateBoxHit(index)
         this.resBoxAnimal(box)
         console.log(`Ball hit result box ${index}`)
+        console.log(
+          `Ball hit result box ${this.getRes(this.level, this.pinParams.rows - 2, index)}`,
+          this.getBg(this.level, this.pinParams.rows - 2, index),
+        )
+        this.addRecord(
+          String(this.getRes(this.level, this.pinParams.rows - 2, index)),
+          this.getBg(this.level, this.pinParams.rows - 2, index),
+        )
       }
     }
+  }
+  getBg(level: 'low' | 'middle' | 'high', row: number, index: number) {
+    return colors[`_${row}`][index]
+  }
+  getRes(level: 'low' | 'middle' | 'high', row: number, index: number) {
+    return resText[level][`_${row}`][index]
   }
 
   listenCollisions() {
@@ -348,5 +367,87 @@ export class Plinko {
     }
 
     requestAnimationFrame(animate)
+  }
+  // 结果动画
+  tweenGroup = new Group()
+  recordArr: Container[] = []
+  maxCount = 4
+  boxWidth = 30
+  boxHeight = 30
+  stackBox = new Container()
+  recordCount = 0
+
+  createRoundedRect(index: number, bg: number): Graphics {
+    console.log('🚀 ~ Plinko ~ createRoundedRect ~ bg111:', bg)
+    const corners = [
+      { x: 0, y: this.boxHeight, radius: 0 },
+      { x: this.boxWidth, y: this.boxHeight, radius: 0 },
+      { x: this.boxWidth, y: 0, radius: 0 },
+      { x: 0, y: 0, radius: 0 },
+    ]
+
+    if (index === 0) {
+      corners[2].radius = 4
+      corners[3].radius = 4
+    } else if (index === this.maxCount - 1) {
+      corners[0].radius = 4
+      corners[1].radius = 4
+    }
+
+    return new Graphics()
+      .roundShape(corners, 10)
+      .fill({ color: bg })
+      .stroke({ width: 1, color: 0x000000 })
+  }
+  addRecord(label: string, bg: number) {
+    const newBox = new Container()
+    newBox.position.set(0, -this.boxHeight)
+    const rect = this.createRoundedRect(this.recordCount, bg)
+    const text = new BitmapText({
+      text: label,
+      style: {
+        fontSize: 12,
+        fill: 0x0000,
+      },
+      anchor: 0.5,
+    })
+    text.position.x = 15
+    text.position.y = 15
+
+    newBox.addChild(rect)
+    newBox.addChild(text)
+    // 添加新 box 到 container 顶部
+    this.stackBox.addChild(newBox)
+    this.recordArr.unshift(newBox)
+    this.recordCount++
+    if (this.recordCount === 4) {
+      this.recordCount = 1
+    }
+
+    this.recordArr.forEach((b, index) => {
+      const targetY = index * this.boxHeight
+      const curContainer = this.recordArr[index]
+      const removed = curContainer.removeChild(curContainer.children[0])
+      removed.destroy()
+      this.recordArr[index].addChild(this.createRoundedRect(index, bg))
+      this.recordArr[index].children.reverse()
+      new Tween(b.position, this.tweenGroup).to({ y: targetY }, 200).start()
+    })
+
+    if (this.recordArr.length > this.maxCount) {
+      const removed = this.recordArr.pop()
+      new Tween(removed!.position, this.tweenGroup)
+        .to({ alpha: 0 }, 150)
+        .onComplete(() => {
+          this.app.ticker.remove(moveTween)
+          this.stackBox.removeChild(removed!)
+          removed?.destroy()
+        })
+        .start()
+    }
+    const moveTween = (ticker: Ticker) => {
+      this.tweenGroup.update(ticker.lastTime)
+    }
+    this.app.ticker.add(moveTween)
   }
 }
