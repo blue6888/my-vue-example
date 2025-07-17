@@ -1,134 +1,92 @@
-<template>
-  <div ref="container" class="container"></div>
-  <button @click="start" class="cursor-pointer text-center w-full mt-20">开始游戏</button>
-  <select
-    @change="changeRows(Number($event.target.value))"
-    class="cursor-pointer text-center w-full mt-20"
-  >
-    <option v-for="n in 9" :key="n" :value="n + 7">
-      {{ n + 7 }}
-    </option>
-  </select>
-  <button @click="changeLevel" class="cursor-pointer text-center w-full mt-20">改变难度</button>
-</template>
-
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { rowMap } from '@/plinkoFun'
 import { Plinko } from '@/plinko'
+
 const container = ref<HTMLDivElement | null>(null)
-const plinko = ref()
-interface RowConfig {
-  pins: { rows: number; startY: number; gap: number; pinRadius: number }
-  ballConfig: { radius: number; air: number }
+let plinko: Plinko
+const risk = ref('low')
+const line = ref('8')
+const isShow = ref(false)
+const probability = ref('0')
+
+function setShow(value: boolean, pro?: string) {
+  isShow.value = value
+  probability.value = pro || '0'
 }
-const rowMap = new Map<number, RowConfig>([
-  [
-    8,
-    {
-      pins: { rows: 10, startY: 30, gap: 30, pinRadius: 4 },
-      ballConfig: { radius: 8, air: 0.1 },
-    },
-  ],
-  [
-    9,
-    {
-      pins: { rows: 11, startY: 27, gap: 27, pinRadius: 4 },
-      ballConfig: { radius: 6, air: 0.1 },
-    },
-  ],
-  [
-    10,
-    {
-      pins: { rows: 12, startY: 24, gap: 24, pinRadius: 4 },
-      ballConfig: { radius: 6, air: 0.125 },
-    },
-  ],
-  [
-    11,
-    {
-      pins: { rows: 13, startY: 22, gap: 22, pinRadius: 3 },
-      ballConfig: { radius: 5, air: 0.12 },
-    },
-  ],
-  [
-    12,
-    {
-      pins: { rows: 14, startY: 20, gap: 20, pinRadius: 3 },
-      ballConfig: { radius: 5, air: 0.12 },
-    },
-  ],
-  [
-    13,
-    {
-      pins: { rows: 15, startY: 19, gap: 19, pinRadius: 3 },
-      ballConfig: { radius: 5, air: 0.12 },
-    },
-  ],
-  [
-    14,
-    {
-      pins: { rows: 16, startY: 17.8, gap: 17.8, pinRadius: 3 },
-      ballConfig: { radius: 5, air: 0.125 },
-    },
-  ],
-  [
-    15,
-    {
-      pins: { rows: 17, startY: 16.6, gap: 16.6, pinRadius: 2 },
-      ballConfig: { radius: 4, air: 0.13 },
-    },
-  ],
-  [
-    16,
-    {
-      pins: { rows: 18, startY: 15.6, gap: 15.6, pinRadius: 2 },
-      ballConfig: { radius: 4, air: 0.145 },
-    },
-  ],
-])
+
+async function start() {
+  plinko.createBall([])
+  plinko.setGameRes('7')
+}
+function changeLevel() {
+  risk.value = 'middle'
+  plinko.setLevel('middle')
+}
+async function changeRows(rows: number) {
+  line.value = String(rows)
+  if (plinko) {
+    const config = rowMap.get(rows)
+    plinko.setBallConfig(config?.ballConfig.radius ?? 0, config?.ballConfig.air ?? 0)
+    const pinsConfig = rowMap.get(rows)?.pins ?? { rows: 10, startY: 30, gap: 30, pinRadius: 4 }
+    await plinko.createPinsAndResultBoxes(pinsConfig)
+  }
+}
 onMounted(async () => {
   const curRow = rowMap.get(8)
   if (container.value) {
-    plinko.value = new Plinko(container.value)
-    await plinko.value.init(360, 276, '#1e1e1e')
-    await plinko.value.createPinsAndResultBoxes(curRow?.pins)
-    plinko.value.setBallConfig(curRow?.ballConfig.radius, curRow?.ballConfig.air)
-  }
-})
-
-function start() {
-  plinko.value.createBall([
-    'R',
-    'R',
-    'R',
-    'L',
-    'R',
-    'L',
-    'L',
-    'R',
-    'R',
-    'R',
-    'L',
-    'R',
-    'R',
-    'R',
-    'R',
-    'R',
-  ])
-}
-function changeLevel() {
-  plinko.value.setLevel('middle')
-}
-async function changeRows(rows: number) {
-  if (plinko.value) {
-    plinko.value.setBallConfig(
-      rowMap.get(rows)?.ballConfig.radius,
-      rowMap.get(rows)?.ballConfig.air,
+    plinko = new Plinko(container.value)
+    await plinko.init(360, 276, '#1e1e1e')
+    await plinko.createPinsAndResultBoxes(
+      curRow?.pins ?? { rows: 10, startY: 30, gap: 30, pinRadius: 4 },
     )
-    await plinko.value.createPinsAndResultBoxes(rowMap.get(rows)?.pins)
+    plinko.setBallConfig(curRow?.ballConfig.radius as number, curRow?.ballConfig.air as number)
   }
-}
+  plinko.setPopCb(setShow)
+})
 </script>
+
+<template>
+  <div class="relative">
+    <div class="relative">
+      <div ref="container" class="container" />
+      <div
+        v-if="isShow"
+        class="plinko-pop pointer-events-none absolute bottom-[8.5%] left-[50%] w-[300px] flex rounded bg-white p-[12px] -translate-x-[50%]"
+      >
+        <div class="mr-auto w-[128px]">
+          <h1 class="flex"><span class="mr-auto">获胜利润</span><span>$0.00</span></h1>
+          <h2 class="text-white w-full flex rounded bg-black p-[6px]">
+            <span class="mr-auto">money</span><span>icon</span>
+          </h2>
+        </div>
+        <div class="w-[128px]">
+          <h1><span>胜算</span></h1>
+          <h2 class="text-white w-full flex rounded bg-black p-[6px]">
+            <span class="mr-auto">{{ probability }}</span
+            ><span>%</span>
+          </h2>
+        </div>
+      </div>
+    </div>
+    <button class="mt-20 w-full cursor-pointer text-center" @click="start">开始游戏</button>
+    <select
+      class="mt-20 w-full cursor-pointer text-center"
+      @change="
+        changeRows(
+          $event.target && 'value' in $event.target
+            ? Number(($event.target as HTMLSelectElement).value)
+            : 8,
+        )
+      "
+    >
+      <option v-for="n in 9" :key="n" :value="n + 7">
+        {{ n + 7 }}
+      </option>
+    </select>
+    <button class="mt-20 w-full cursor-pointer text-center" @click="changeLevel">改变难度</button>
+  </div>
+</template>
 
 <style scoped>
 .container {

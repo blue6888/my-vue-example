@@ -1,23 +1,16 @@
-import {
-  Application,
-  Container,
-  Graphics,
-  BitmapText,
-  type TickerCallback,
-  type ContainerChild,
-  Ticker,
-} from 'pixi.js'
+import { Application, BitmapText, Container, Graphics } from 'pixi.js'
+import type { ContainerChild, Ticker, TickerCallback } from 'pixi.js'
 import * as Matter from 'matter-js'
+import { Group, Tween } from '@tweenjs/tween.js'
 import { usePlinkoFunc } from './plinkoFun'
-import { Tween, Group } from '@tweenjs/tween.js'
 
-const { colors, shadows, resText } = usePlinkoFunc()
-type BallParams = {
+const { colors, shadows, resText, probabilities } = usePlinkoFunc()
+interface BallParams {
   path: string[]
   start: number
   fir: string
 }
-type Pins = {
+interface Pins {
   rows: number
   startY: number
   gap: number
@@ -41,11 +34,13 @@ export class Plinko {
     frictionAir: 0.05,
   }
 
+  popCallback!: (value: boolean, probability?: string) => void
+  gameRes!: string
+
   constructor(container: HTMLDivElement) {
     this.canvas = document.createElement('canvas')
     container.appendChild(this.canvas)
     this.app = new Application()
-    globalThis.__PIXI_APP__ = this.app
 
     // matter
     this.engine = Matter.Engine.create()
@@ -62,7 +57,7 @@ export class Plinko {
     this.height = h
     this.canvas.style.width = `${w}px`
     this.canvas.style.height = `${h}px`
-    this.stackBox.position.set(this.width - 30, this.height / 2)
+    this.stackBox.position.set(this.width - 45, this.height / 4)
     this.app.stage.addChild(this.stackBox)
     await this.app.init({
       canvas: this.canvas,
@@ -100,10 +95,7 @@ export class Plinko {
       },
     })
 
-    const ballGfx = new Graphics()
-      .circle(0, 0, this.ballConfig.ballRadius)
-      // .stroke({ color: '#fff' })
-      .fill(0xff5555)
+    const ballGfx = new Graphics().circle(0, 0, this.ballConfig.ballRadius).fill(0xff5555)
     ballGfx.position.set(ballBody.position.x, ballBody.position.y)
 
     Matter.Composite.add(this.world, ballBody)
@@ -130,6 +122,7 @@ export class Plinko {
     }
     this.ballParamsMap.set(ballBody.id, params)
   }
+
   pinsMatter: Matter.Body[] = []
   pinsGfx: Graphics[] = []
   createPinsAndResultBoxes(pins: Pins) {
@@ -179,12 +172,12 @@ export class Plinko {
     if (!ball || !rowLabel) return
 
     const ballId = ball.id
-    const curRow = parseInt(rowLabel.split('-')[1], 10)
+    const curRow = Number.parseInt(rowLabel.split('-')[1], 10)
     const params = this.ballParamsMap.get(ballId)
     if (!params) return
 
     const { path, start, fir } = params
-    if (!path || !fir || isNaN(curRow)) return
+    if (!path || !fir || Number.isNaN(curRow)) return
 
     if (curRow === 1) {
       const direction = fir === 'R' ? (start === 0 ? 1 : -1) : start === 0 ? -1.2 : 1.2
@@ -193,12 +186,10 @@ export class Plinko {
     }
 
     const next = path[curRow - 1]
-    if (next === 'R') {
-      this.addXPower(ball, 1.2)
-    } else if (next === 'L') {
-      this.addXPower(ball, -1.2)
-    }
+    if (next === 'R') this.addXPower(ball, 1.2)
+    else if (next === 'L') this.addXPower(ball, -1.2)
   }
+
   resBoxMap: Map<number, Container<ContainerChild>> = new Map()
   level: 'low' | 'middle' | 'high' = 'low'
 
@@ -218,17 +209,17 @@ export class Plinko {
       const box = new Container({ label: `res-${i}`, interactive: true })
       const rect = new Graphics()
         .roundRect(0, 0, resWidth, 14, 2)
-        .fill({ color: colors[`_${rows}`][i] })
+        .fill({ color: this.getBg(rows, i) })
       const shadow = new Graphics()
         .roundRect(0, 0, resWidth, 14 + 2, 2)
-        .fill({ color: shadows[`_${rows}`][i] })
+        .fill({ color: this.getShadow(rows, i) })
       shadow.position.set(0, 0)
-      const resTextValue = resText[this.level][`_${rows}`][i] || 0
+      const resTextValue = this.getText(this.level, rows, i) || 0
       const text = new BitmapText({
         label: `res-text-${i}`,
         text: `${resTextValue}\nx`,
         style: {
-          fontSize: 12,
+          fontSize: 14,
           fill: '#000',
           align: 'center',
         },
@@ -244,21 +235,19 @@ export class Plinko {
       this.app.stage.addChild(box)
 
       box.on('mouseover', () => {
-        console.log(`显示对应的浮窗用的 ${i}`)
+        this.popCallback(true, this.getProbability(this.pinParams.rows - 2, i).toFixed(4))
       })
       box.on('mouseout', () => {
-        console.log(`隐藏对应的浮窗用的 ${i}`)
+        this.popCallback(false)
       })
     }
   }
 
   clearPinsAndRes() {
-    for (const body of this.pinsMatter) {
-      Matter.Composite.remove(this.world, body)
-    }
-    for (const gfx of this.pinsGfx) {
-      gfx.destroy()
-    }
+    for (const body of this.pinsMatter) Matter.Composite.remove(this.world, body)
+
+    for (const gfx of this.pinsGfx) gfx.destroy()
+
     this.pinsMatter = []
     this.pinsGfx = []
     this.resBoxMap.forEach((box) => {
@@ -267,23 +256,47 @@ export class Plinko {
     this.resBoxMap.clear()
     this.firstY = 0
   }
+
   private addXPower(target: Matter.Body, x: number) {
     Matter.Body.setVelocity(target, {
-      x: x,
+      x,
       y: 0,
     })
   }
+
+  getBg(row: number, index: number) {
+    return colors[`_${row}`][index]
+  }
+
+  getShadow(row: number, index: number) {
+    return shadows[`_${row}`][index]
+  }
+
+  getText(level: 'low' | 'middle' | 'high', row: number, index: number) {
+    return resText[level][`_${row}`][index]
+  }
+
+  getProbability(row: number, index: number) {
+    const cur = probabilities[`_${row}`]
+    return cur[index] * 100
+  }
+
+  setPopCb(cb: (value: boolean, probability?: string) => void) {
+    this.popCallback = cb
+  }
+
   setLevel(level: 'low' | 'middle' | 'high') {
     this.level = level
     const textArr = resText[level]
     if (!textArr) return
 
     for (const [i, box] of this.resBoxMap) {
-      const text = box.getChildByLabel('res-text-' + i) as BitmapText
+      const text = box.getChildByLabel(`res-text-${i}`) as BitmapText
       const value = resText[level][`_${this.pinParams.rows - 2}`][i]
       text.text = `${value}\nx`
     }
   }
+
   private findResultArea(ballX: number) {
     for (const [index, box] of this.resBoxMap.entries()) {
       const left = box.x
@@ -292,30 +305,20 @@ export class Plinko {
         this.resBoxAnimal(box)
         console.log(`Ball hit result box ${index}`)
         console.log(
-          `Ball hit result box ${this.getRes(this.level, this.pinParams.rows - 2, index)}`,
-          this.getBg(this.level, this.pinParams.rows - 2, index),
+          `Ball hit result box ${this.gameRes}`,
+          this.getBg(this.pinParams.rows - 2, index),
         )
-        this.addRecord(
-          String(this.getRes(this.level, this.pinParams.rows - 2, index)),
-          this.getBg(this.level, this.pinParams.rows - 2, index),
-        )
+        this.addRecord(this.gameRes, this.getBg(this.pinParams.rows - 2, index))
       }
     }
-  }
-  getBg(level: 'low' | 'middle' | 'high', row: number, index: number) {
-    return colors[`_${row}`][index]
-  }
-  getRes(level: 'low' | 'middle' | 'high', row: number, index: number) {
-    return resText[level][`_${row}`][index]
   }
 
   listenCollisions() {
     Matter.Events.on(this.engine, 'collisionStart', (event) => {
-      for (const pair of event.pairs) {
-        this.dealCollisions(pair)
-      }
+      for (const pair of event.pairs) this.dealCollisions(pair)
     })
   }
+
   pinAnimal(body: Matter.Body) {
     const graphics = new Graphics()
     graphics.position.set(body.position.x, body.position.y)
@@ -337,15 +340,13 @@ export class Plinko {
       const circleRadius = body.circleRadius ?? 4
       graphics.circle(0, 0, circleRadius * 1.2 + r).fill({ color: 0xffffff, alpha })
 
-      if (progress < 1) {
-        requestAnimationFrame(animate)
-      } else {
-        graphics.destroy()
-      }
+      if (progress < 1) requestAnimationFrame(animate)
+      else graphics.destroy()
     }
 
     requestAnimationFrame(animate)
   }
+
   firstY = 0
   private resBoxAnimal(target: Container<ContainerChild>) {
     const oriY = target.position.y
@@ -359,26 +360,28 @@ export class Plinko {
       const progress = Math.min(elapsed / duration, 1)
       target.position.y = oriY + offset * progress
 
-      if (progress < 1) {
-        requestAnimationFrame(animate)
-      } else {
-        target.position.y = this.firstY
-      }
+      if (progress < 1) requestAnimationFrame(animate)
+      else target.position.y = this.firstY
     }
 
     requestAnimationFrame(animate)
   }
+
   // 结果动画
   tweenGroup = new Group()
   recordArr: Container[] = []
   maxCount = 4
-  boxWidth = 30
-  boxHeight = 30
+  boxWidth = 26
+  boxHeight = 26
   stackBox = new Container()
   recordCount = 0
 
-  createRoundedRect(index: number, bg: number): Graphics {
-    console.log('🚀 ~ Plinko ~ createRoundedRect ~ bg111:', bg)
+  setGameRes(value: string) {
+    this.gameRes = value
+  }
+
+  createRoundedRect(index: number, bg: number, mask?: boolean): Graphics {
+    const alpha = mask ? 0.6 : 1
     const corners = [
       { x: 0, y: this.boxHeight, radius: 0 },
       { x: this.boxWidth, y: this.boxHeight, radius: 0 },
@@ -394,46 +397,66 @@ export class Plinko {
       corners[1].radius = 4
     }
 
-    return new Graphics()
+    return new Graphics({ label: String(bg) })
       .roundShape(corners, 10)
-      .fill({ color: bg })
+      .fill({ color: bg, alpha })
       .stroke({ width: 1, color: 0x000000 })
   }
+
   addRecord(label: string, bg: number) {
-    const newBox = new Container()
+    const newBox = new Container({ interactive: true })
+
     newBox.position.set(0, -this.boxHeight)
     const rect = this.createRoundedRect(this.recordCount, bg)
     const text = new BitmapText({
-      text: label,
+      text: `${label}x`,
       style: {
-        fontSize: 12,
+        fontSize: 16,
         fill: 0x0000,
       },
+      scale: 0.5,
       anchor: 0.5,
     })
-    text.position.x = 15
-    text.position.y = 15
+    text.position.x = this.boxWidth / 2
+    text.position.y = this.boxHeight / 2
 
     newBox.addChild(rect)
     newBox.addChild(text)
     // 添加新 box 到 container 顶部
     this.stackBox.addChild(newBox)
     this.recordArr.unshift(newBox)
+    let mask: Graphics | null
+    newBox.on('mouseover', () => {
+      mask = this.createRoundedRect(this.recordCount, 0x000000, true)
+      newBox.addChild(mask)
+    })
+    newBox.on('mouseout', () => {
+      if (!mask) return
+      newBox.removeChild(mask)
+      mask?.destroy()
+      mask = null
+    })
+    newBox.on('click', () => {
+      console.log('显示游戏结果事件')
+    })
     this.recordCount++
-    if (this.recordCount === 4) {
-      this.recordCount = 1
-    }
+    if (this.recordCount === 4) this.recordCount = 1
 
     this.recordArr.forEach((b, index) => {
       const targetY = index * this.boxHeight
-      const curContainer = this.recordArr[index]
-      const removed = curContainer.removeChild(curContainer.children[0])
-      removed.destroy()
-      this.recordArr[index].addChild(this.createRoundedRect(index, bg))
-      this.recordArr[index].children.reverse()
+      if (this.recordArr.length > 1) {
+        const curContainer = this.recordArr[index]
+        const removed = curContainer.removeChild(curContainer.children[0])
+        const removedBg = removed.label
+        removed.destroy()
+        this.recordArr[index].addChild(this.createRoundedRect(index, Number(removedBg)))
+        this.recordArr[index].children.reverse()
+      }
       new Tween(b.position, this.tweenGroup).to({ y: targetY }, 200).start()
     })
-
+    const moveTween = (ticker: Ticker) => {
+      this.tweenGroup.update(ticker.lastTime)
+    }
     if (this.recordArr.length > this.maxCount) {
       const removed = this.recordArr.pop()
       new Tween(removed!.position, this.tweenGroup)
@@ -445,9 +468,7 @@ export class Plinko {
         })
         .start()
     }
-    const moveTween = (ticker: Ticker) => {
-      this.tweenGroup.update(ticker.lastTime)
-    }
+
     this.app.ticker.add(moveTween)
   }
 }

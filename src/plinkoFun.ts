@@ -41,7 +41,7 @@ export function usePlinkoFunc() {
     },
   }
 
-  const probabilities = {
+  const probabilities: { [key: string]: number[] } = {
     _8: changePercent([1, 8, 28, 56, 70, 56, 28, 8, 1]),
     _9: changePercent([1, 9, 36, 84, 126, 126, 84, 36, 9, 1]),
     _10: changePercent([1, 10, 45, 120, 210, 252, 210, 120, 45, 10, 1]),
@@ -136,3 +136,72 @@ export function usePlinkoFunc() {
     shadows,
   }
 }
+interface RowConfig {
+  pins: { rows: number; startY: number; gap: number; pinRadius: number }
+  ballConfig: { radius: number; air: number }
+}
+export const rowMap = new Map<number, RowConfig>([
+  [
+    8,
+    {
+      pins: { rows: 10, startY: 30, gap: 30, pinRadius: 4 },
+      ballConfig: { radius: 8, air: 0.1 },
+    },
+  ],
+  [
+    9,
+    {
+      pins: { rows: 11, startY: 27, gap: 27, pinRadius: 4 },
+      ballConfig: { radius: 6, air: 0.1 },
+    },
+  ],
+  [
+    10,
+    {
+      pins: { rows: 12, startY: 24, gap: 24, pinRadius: 4 },
+      ballConfig: { radius: 6, air: 0.125 },
+    },
+  ],
+  [
+    11,
+    {
+      pins: { rows: 13, startY: 22, gap: 22, pinRadius: 3 },
+      ballConfig: { radius: 5, air: 0.12 },
+    },
+  ],
+  [
+    12,
+    {
+      pins: { rows: 14, startY: 20, gap: 20, pinRadius: 3 },
+      ballConfig: { radius: 5, air: 0.12 },
+    },
+  ],
+  [
+    13,
+    {
+      pins: { rows: 15, startY: 19, gap: 19, pinRadius: 3 },
+      ballConfig: { radius: 5, air: 0.12 },
+    },
+  ],
+  [
+    14,
+    {
+      pins: { rows: 16, startY: 17.8, gap: 17.8, pinRadius: 3 },
+      ballConfig: { radius: 5, air: 0.125 },
+    },
+  ],
+  [
+    15,
+    {
+      pins: { rows: 17, startY: 16.6, gap: 16.6, pinRadius: 2 },
+      ballConfig: { radius: 4, air: 0.13 },
+    },
+  ],
+  [
+    16,
+    {
+      pins: { rows: 18, startY: 15.6, gap: 15.6, pinRadius: 2 },
+      ballConfig: { radius: 4, air: 0.145 },
+    },
+  ],
+])
