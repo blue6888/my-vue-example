@@ -30,9 +30,14 @@
       />
     </svg>
   </div>
+  <div class="w-[375px]">
+    <AppTableWithLines />
+  </div>
 </template>
 
 <script setup lang="ts">
+import AppTableLine from '@/components/AppTableLine.vue'
+import AppTableWithLines from '@/components/AppTableWithLines.vue'
 import { reactive, ref, onMounted, nextTick } from 'vue'
 
 // 示例数据（你可以替换为你的真实数据）
@@ -53,8 +58,11 @@ const rows = reactive([
 const dotRefs = ref([]) // [ [dot0, dot1, ..., dot9], [dot0, ..., dot9], ... ]
 
 const setDotRef = (row, col, el) => {
+  console.log('🚀 ~ setDotRef ~ col:', col)
+  console.log('🚀 ~ setDotRef ~ row:', row)
   if (!dotRefs.value[row]) dotRefs.value[row] = []
   dotRefs.value[row][col] = el
+  console.log('🚀 ~ setDotRef ~ dotRefs.value[row][col]:', dotRefs.value)
 }
 
 const lines = ref([])
