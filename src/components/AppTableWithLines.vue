@@ -35,6 +35,7 @@ function getRef(row: number, numberIndex: number, el: any) {
 const updateLines = () => {
   lines.value = []
   const container = document.querySelector('.table-wrapper')
+  if (!container) return
   const svgBox = container?.getBoundingClientRect()
 
   for (let i = 0; i < rows.length - 1; i++) {
@@ -72,7 +73,7 @@ const updateLines = () => {
     })
   }
 }
-const getEdgePosition = (x1, y1, x2, y2, r) => {
+const getEdgePosition = (x1: number, y1: number, x2: number, y2: number, r: number) => {
   const dx = x2 - x1
   const dy = y2 - y1
   const len = Math.sqrt(dx * dx + dy * dy)
@@ -138,11 +139,13 @@ table {
   thead {
     th {
       text-align: center;
+      height: 40px;
     }
   }
   tbody {
     td {
       text-align: center;
+      height: 40px;
     }
   }
 }
